@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-bg text-textPrimary;
+  }
+}
+
+@layer components {
+  .filter-grayscale {
+    filter: grayscale(100%);
+  }
+  
+  .filter-sepia {
+    filter: sepia(100%);
+  }
+  
+  .filter-invert {
+    filter: invert(100%);
+  }
+}
