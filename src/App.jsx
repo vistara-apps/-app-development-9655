@@ -1,139 +1,145 @@
-import { useState } from 'react'
-import AppShell from './components/AppShell'
-import ImageUploader from './components/ImageUploader'
-import ImageCanvas from './components/ImageCanvas'
-import FilterButton from './components/FilterButton'
-import DownloadButton from './components/DownloadButton'
+import React, { useState, useRef, useCallback } from 'react';
+import { Upload, Download, RotateCcw, Image as ImageIcon } from 'lucide-react';
+import ImageUploader from './components/ImageUploader';
+import ImageCanvas from './components/ImageCanvas';
+import FilterControls from './components/FilterControls';
+import DownloadButton from './components/DownloadButton';
 
-// Default example image - a simple gradient
-const createExampleImage = () => {
-  const canvas = document.createElement('canvas')
-  canvas.width = 400
-  canvas.height = 300
-  const ctx = canvas.getContext('2d')
-  
-  // Create a beautiful gradient
-  const gradient = ctx.createLinearGradient(0, 0, 400, 300)
-  gradient.addColorStop(0, '#667eea')
-  gradient.addColorStop(0.5, '#764ba2')
-  gradient.addColorStop(1, '#f093fb')
-  
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, 400, 300)
-  
-  // Add some text
-  ctx.fillStyle = 'white'
-  ctx.font = 'bold 32px Arial'
-  ctx.textAlign = 'center'
-  ctx.fillText('Sample Image', 200, 150)
-  ctx.font = '16px Arial'
-  ctx.fillText('Try the filters below!', 200, 180)
-  
-  return canvas.toDataURL('image/png')
-}
+const EXAMPLE_IMAGE_URL = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgdmlld0JveD0iMCAwIDQwMCAzMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSI0MDAiIGhlaWdodD0iMzAwIiBmaWxsPSIjZjNmNGY2Ii8+CjxyZWN0IHg9IjUwIiB5PSI1MCIgd2lkdGg9IjMwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiNlNWU3ZWIiLz4KPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTIwIiByPSIzMCIgZmlsbD0iI2ZlYzg0MyIvPgo8cG9seWdvbiBwb2ludHM9IjE1MCwxODAgMjAwLDE0MCAyNTAsMTYwIDMwMCwxMjAgMzUwLDE1MCAzNTAsMjUwIDE1MCwyNTAiIGZpbGw9IiM2YmNmN2YiLz4KPHRleHQgeD0iMjAwIiB5PSIyODAiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzM3NDE1MSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+U2FtcGxlIEltYWdlPC90ZXh0Pgo8L3N2Zz4K';
 
 function App() {
-  const [originalImage, setOriginalImage] = useState(createExampleImage())
-  const [appliedFilters, setAppliedFilters] = useState([])
-  const [isProcessing, setIsProcessing] = useState(false)
+  const [originalImage, setOriginalImage] = useState(null);
+  const [appliedFilters, setAppliedFilters] = useState([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const canvasRef = useRef(null);
 
-  const filters = [
-    { id: 'grayscale', name: 'Grayscale', cssFilter: 'grayscale(100%)' },
-    { id: 'sepia', name: 'Sepia', cssFilter: 'sepia(100%)' },
-    { id: 'invert', name: 'Invert', cssFilter: 'invert(100%)' }
-  ]
+  const loadExampleImage = useCallback(() => {
+    const img = new Image();
+    img.onload = () => {
+      setOriginalImage(img);
+      setAppliedFilters([]);
+    };
+    img.src = EXAMPLE_IMAGE_URL;
+  }, []);
 
-  const handleImageUpload = (imageDataUrl) => {
-    setOriginalImage(imageDataUrl)
-    setAppliedFilters([])
-  }
+  const handleImageUpload = useCallback((file) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        setOriginalImage(img);
+        setAppliedFilters([]);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }, []);
 
-  const handleFilterClick = (filterId) => {
-    setIsProcessing(true)
+  const handleFilterApply = useCallback((filterType) => {
+    if (!originalImage) return;
     
-    // Simulate processing time for better UX
+    setIsProcessing(true);
+    
+    // Use setTimeout to allow UI to update
     setTimeout(() => {
-      if (appliedFilters.includes(filterId)) {
-        setAppliedFilters(appliedFilters.filter(id => id !== filterId))
-      } else {
-        setAppliedFilters([...appliedFilters, filterId])
-      }
-      setIsProcessing(false)
-    }, 100)
-  }
+      setAppliedFilters(prev => {
+        const newFilters = [...prev, filterType];
+        setIsProcessing(false);
+        return newFilters;
+      });
+    }, 100);
+  }, [originalImage]);
 
-  const getCombinedFilter = () => {
-    const filterStrings = appliedFilters.map(filterId => {
-      const filter = filters.find(f => f.id === filterId)
-      return filter?.cssFilter
-    }).filter(Boolean)
-    
-    return filterStrings.join(' ')
-  }
+  const handleReset = useCallback(() => {
+    setAppliedFilters([]);
+  }, []);
+
+  const hasImage = originalImage !== null;
 
   return (
-    <AppShell>
-      <div className="w-full max-w-4xl mx-auto px-4 py-lg">
-        {/* Header */}
-        <div className="text-center mb-xl">
-          <h1 className="text-4xl font-bold text-textPrimary mb-4">
-            PixelPolish
-          </h1>
-          <p className="text-base text-textSecondary leading-7">
-            Effortless Image Filters for Instant Impact
-          </p>
+    <div className="min-h-screen bg-bg">
+      {/* Header */}
+      <header className="bg-surface border-b border-border shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 py-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="text-4xl font-bold text-textPrimary">PixelPolish</h1>
+              <p className="text-base text-textSecondary mt-1 leading-7">
+                Effortless Image Filters for Instant Impact
+              </p>
+            </div>
+            <div className="flex items-center gap-md">
+              <button
+                onClick={loadExampleImage}
+                className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors duration-base ease-smooth font-medium"
+              >
+                <ImageIcon size={16} />
+                Try Example
+              </button>
+            </div>
+          </div>
         </div>
+      </header>
 
-        {/* Image Upload Section */}
-        <div className="mb-xl">
-          <ImageUploader onImageUpload={handleImageUpload} />
-        </div>
-
-        {/* Image Display and Filters */}
-        {originalImage && (
-          <div className="space-y-lg">
-            {/* Image Canvas */}
-            <div className="bg-surface rounded-lg shadow-card p-lg">
-              <ImageCanvas 
-                imageUrl={originalImage}
-                filter={getCombinedFilter()}
-                isProcessing={isProcessing}
-              />
+      {/* Main Content */}
+      <main className="max-w-6xl mx-auto px-4 py-lg">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-lg">
+          {/* Left Column - Upload & Controls */}
+          <div className="lg:col-span-4 space-y-lg">
+            {/* Image Upload */}
+            <div className="bg-surface rounded-lg border border-border shadow-card p-6">
+              <h2 className="text-2xl font-semibold text-textPrimary mb-4">Upload Image</h2>
+              <ImageUploader onImageUpload={handleImageUpload} />
             </div>
 
             {/* Filter Controls */}
-            <div className="bg-surface rounded-lg shadow-card p-lg">
-              <h3 className="text-2xl font-semibold text-textPrimary mb-md">
-                Apply Filters
-              </h3>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-lg">
-                {filters.map((filter) => (
-                  <FilterButton
-                    key={filter.id}
-                    filter={filter}
-                    isActive={appliedFilters.includes(filter.id)}
-                    onClick={() => handleFilterClick(filter.id)}
-                    disabled={isProcessing}
-                  />
-                ))}
-              </div>
-
-              {/* Download Section */}
-              <div className="border-t border-border pt-lg">
-                <DownloadButton
-                  originalImage={originalImage}
+            {hasImage && (
+              <div className="bg-surface rounded-lg border border-border shadow-card p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-2xl font-semibold text-textPrimary">Filters</h2>
+                  {appliedFilters.length > 0 && (
+                    <button
+                      onClick={handleReset}
+                      className="flex items-center gap-2 px-3 py-1 text-sm text-textSecondary hover:text-textPrimary transition-colors duration-fast"
+                    >
+                      <RotateCcw size={14} />
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <FilterControls
+                  onFilterApply={handleFilterApply}
                   appliedFilters={appliedFilters}
-                  filters={filters}
-                  disabled={isProcessing}
+                  isProcessing={isProcessing}
                 />
               </div>
+            )}
+
+            {/* Download */}
+            {hasImage && (
+              <div className="bg-surface rounded-lg border border-border shadow-card p-6">
+                <h2 className="text-2xl font-semibold text-textPrimary mb-4">Download</h2>
+                <DownloadButton canvasRef={canvasRef} />
+              </div>
+            )}
+          </div>
+
+          {/* Right Column - Image Display */}
+          <div className="lg:col-span-8">
+            <div className="bg-surface rounded-lg border border-border shadow-card p-6">
+              <h2 className="text-2xl font-semibold text-textPrimary mb-4">Preview</h2>
+              <ImageCanvas
+                ref={canvasRef}
+                originalImage={originalImage}
+                appliedFilters={appliedFilters}
+                isProcessing={isProcessing}
+              />
             </div>
           </div>
-        )}
-      </div>
-    </AppShell>
-  )
+        </div>
+      </main>
+    </div>
+  );
 }
 
-export default App
+export default App;

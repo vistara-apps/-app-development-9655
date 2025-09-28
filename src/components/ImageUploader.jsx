@@ -1,104 +1,99 @@
-import { useState, useRef } from 'react'
-import { Upload, Image as ImageIcon } from 'lucide-react'
+import React, { useCallback, useState } from 'react';
+import { Upload, Image as ImageIcon } from 'lucide-react';
 
 const ImageUploader = ({ onImageUpload }) => {
-  const [isDragOver, setIsDragOver] = useState(false)
-  const fileInputRef = useRef(null)
+  const [isDragOver, setIsDragOver] = useState(false);
 
-  const handleFileSelect = (file) => {
-    if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        onImageUpload(e.target.result)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
+  const handleDragOver = useCallback((e) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  }, []);
 
-  const handleDrop = (e) => {
-    e.preventDefault()
-    setIsDragOver(false)
+  const handleDragLeave = useCallback((e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  }, []);
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault();
+    setIsDragOver(false);
     
-    const files = Array.from(e.dataTransfer.files)
+    const files = e.dataTransfer.files;
     if (files.length > 0) {
-      handleFileSelect(files[0])
+      const file = files[0];
+      if (file.type.startsWith('image/')) {
+        onImageUpload(file);
+      }
     }
-  }
+  }, [onImageUpload]);
 
-  const handleDragOver = (e) => {
-    e.preventDefault()
-    setIsDragOver(true)
-  }
-
-  const handleDragLeave = (e) => {
-    e.preventDefault()
-    setIsDragOver(false)
-  }
-
-  const handleClick = () => {
-    fileInputRef.current?.click()
-  }
-
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      handleFileSelect(file)
+  const handleFileSelect = useCallback((e) => {
+    const file = e.target.files[0];
+    if (file && file.type.startsWith('image/')) {
+      onImageUpload(file);
     }
-  }
+  }, [onImageUpload]);
 
   return (
-    <div className="bg-surface rounded-lg shadow-card p-lg">
-      <h2 className="text-2xl font-semibold text-textPrimary mb-md">
-        Upload Your Image
-      </h2>
-      
+    <div>
+      {/* Drag & Drop Zone */}
       <div
-        className={`
-          border-2 border-dashed rounded-lg p-xl text-center cursor-pointer
-          transition-all duration-200 ease-in-out
-          ${isDragOver 
-            ? 'border-primary bg-primary/5 scale-[1.02]' 
-            : 'border-border hover:border-primary/50 hover:bg-primary/2'
-          }
-        `}
-        onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onClick={handleClick}
+        onDrop={handleDrop}
+        className={`
+          relative border-2 border-dashed rounded-lg p-8 text-center transition-colors duration-base ease-smooth
+          ${isDragOver 
+            ? 'border-primary bg-primary/5' 
+            : 'border-border hover:border-primary/50'
+          }
+        `}
       >
-        <div className="space-y-4">
-          <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
-            {isDragOver ? (
-              <ImageIcon className="w-8 h-8 text-primary" />
-            ) : (
-              <Upload className="w-8 h-8 text-primary" />
-            )}
+        <div className="flex flex-col items-center gap-4">
+          <div className={`
+            p-4 rounded-full transition-colors duration-base ease-smooth
+            ${isDragOver ? 'bg-primary text-white' : 'bg-bg text-textSecondary'}
+          `}>
+            <Upload size={24} />
           </div>
           
           <div>
-            <p className="text-base text-textPrimary font-medium">
-              {isDragOver ? 'Drop your image here' : 'Click to upload or drag and drop'}
+            <p className="text-base text-textPrimary font-medium leading-7">
+              {isDragOver ? 'Drop your image here' : 'Drag & drop an image here'}
             </p>
-            <p className="text-sm text-textSecondary mt-2">
-              PNG, JPG, GIF up to 10MB
+            <p className="text-sm text-textSecondary mt-1">
+              or click to browse files
             </p>
           </div>
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleFileSelect}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
         </div>
       </div>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleFileChange}
-        className="hidden"
-      />
-      
-      <p className="text-sm text-textSecondary mt-4 text-center">
-        Or use the sample image above to try the filters immediately!
+      {/* File Input Button */}
+      <div className="mt-4">
+        <label className="inline-flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-md hover:bg-accent/90 transition-colors duration-base ease-smooth cursor-pointer font-medium">
+          <ImageIcon size={16} />
+          Choose File
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+        </label>
+      </div>
+
+      <p className="text-sm text-textSecondary mt-3">
+        Supported formats: JPG, PNG, GIF, WebP
       </p>
     </div>
-  )
-}
+  );
+};
 
-export default ImageUploader
+export default ImageUploader;

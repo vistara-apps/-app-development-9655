@@ -30,20 +30,13 @@ export default {
         'sm': '0 2px 4px hsla(0, 0%, 0%, 0.05)',
         'card': '0 4px 12px hsla(220, 10%, 10%, 0.1)',
       },
-      animation: {
-        'fade-in': 'fadeIn 200ms cubic-bezier(0.2, 0.8, 0.4, 1)',
-        'scale-in': 'scaleIn 200ms cubic-bezier(0.2, 0.8, 0.4, 1)',
+      transitionTimingFunction: {
+        'smooth': 'cubic-bezier(0.2, 0.8, 0.4, 1)',
       },
-      keyframes: {
-        fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
-        },
-        scaleIn: {
-          '0%': { opacity: '0', transform: 'scale(0.95)' },
-          '100%': { opacity: '1', transform: 'scale(1)' },
-        },
-      },
+      transitionDuration: {
+        'fast': '100ms',
+        'base': '200ms',
+      }
     },
   },
   plugins: [],

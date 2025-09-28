@@ -1,175 +1,117 @@
-import { useState } from 'react'
-import { Download, Check } from 'lucide-react'
+import React, { useCallback, useState } from 'react';
+import { Download, Check, AlertCircle } from 'lucide-react';
 
-const DownloadButton = ({ originalImage, appliedFilters, filters, disabled }) => {
-  const [isDownloading, setIsDownloading] = useState(false)
-  const [downloadComplete, setDownloadComplete] = useState(false)
+const DownloadButton = ({ canvasRef }) => {
+  const [downloadState, setDownloadState] = useState('idle'); // idle, downloading, success, error
 
-  const applyFiltersToCanvas = (canvas, ctx, img, filterList) => {
-    // Clear canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    
-    // Set canvas size to match image
-    canvas.width = img.naturalWidth
-    canvas.height = img.naturalHeight
-    
-    // Apply filters sequentially
-    ctx.save()
-    
-    if (filterList.includes('grayscale')) {
-      // Apply grayscale
-      ctx.filter = 'grayscale(100%)'
-      ctx.drawImage(img, 0, 0)
-      
-      // Get the grayscale image data and redraw
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      ctx.filter = 'none'
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.putImageData(imageData, 0, 0)
-    } else {
-      ctx.drawImage(img, 0, 0)
+  const handleDownload = useCallback(() => {
+    if (!canvasRef.current) {
+      setDownloadState('error');
+      setTimeout(() => setDownloadState('idle'), 2000);
+      return;
     }
-    
-    if (filterList.includes('sepia')) {
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      const data = imageData.data
-      
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i]
-        const g = data[i + 1]
-        const b = data[i + 2]
-        
-        data[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189))
-        data[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168))
-        data[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131))
-      }
-      
-      ctx.putImageData(imageData, 0, 0)
-    }
-    
-    if (filterList.includes('invert')) {
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      const data = imageData.data
-      
-      for (let i = 0; i < data.length; i += 4) {
-        data[i] = 255 - data[i]         // Red
-        data[i + 1] = 255 - data[i + 1] // Green
-        data[i + 2] = 255 - data[i + 2] // Blue
-      }
-      
-      ctx.putImageData(imageData, 0, 0)
-    }
-    
-    ctx.restore()
-  }
 
-  const handleDownload = async () => {
-    if (!originalImage || isDownloading) return
-    
-    setIsDownloading(true)
-    
     try {
-      // Create a new image element
-      const img = new Image()
-      img.crossOrigin = 'anonymous'
+      setDownloadState('downloading');
       
-      await new Promise((resolve, reject) => {
-        img.onload = resolve
-        img.onerror = reject
-        img.src = originalImage
-      })
+      const canvas = canvasRef.current;
       
-      // Create canvas for processing
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')
-      
-      // Apply filters
-      applyFiltersToCanvas(canvas, ctx, img, appliedFilters)
-      
-      // Convert to blob and download
+      // Create download link
       canvas.toBlob((blob) => {
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `pixelpolish-${Date.now()}.png`
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        URL.revokeObjectURL(url)
+        if (!blob) {
+          setDownloadState('error');
+          setTimeout(() => setDownloadState('idle'), 2000);
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `pixelpolish-${Date.now()}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
         
-        setIsDownloading(false)
-        setDownloadComplete(true)
-        
-        // Reset download complete state after 2 seconds
-        setTimeout(() => setDownloadComplete(false), 2000)
-      }, 'image/png')
+        setDownloadState('success');
+        setTimeout(() => setDownloadState('idle'), 2000);
+      }, 'image/png', 0.95);
       
     } catch (error) {
-      console.error('Download failed:', error)
-      setIsDownloading(false)
+      console.error('Download error:', error);
+      setDownloadState('error');
+      setTimeout(() => setDownloadState('idle'), 2000);
     }
-  }
+  }, [canvasRef]);
 
-  const hasFilters = appliedFilters.length > 0
-  const buttonText = downloadComplete 
-    ? 'Downloaded!' 
-    : isDownloading 
-      ? 'Processing...' 
-      : hasFilters 
-        ? `Download with ${appliedFilters.length} filter${appliedFilters.length > 1 ? 's' : ''}`
-        : 'Download Original'
+  const getButtonContent = () => {
+    switch (downloadState) {
+      case 'downloading':
+        return (
+          <>
+            <div className="animate-spin">
+              <Download size={16} />
+            </div>
+            Downloading...
+          </>
+        );
+      case 'success':
+        return (
+          <>
+            <Check size={16} />
+            Downloaded!
+          </>
+        );
+      case 'error':
+        return (
+          <>
+            <AlertCircle size={16} />
+            Try Again
+          </>
+        );
+      default:
+        return (
+          <>
+            <Download size={16} />
+            Download PNG
+          </>
+        );
+    }
+  };
+
+  const getButtonStyles = () => {
+    switch (downloadState) {
+      case 'success':
+        return 'bg-accent text-white border-accent';
+      case 'error':
+        return 'bg-red-500 text-white border-red-500';
+      default:
+        return 'bg-primary text-white border-primary hover:bg-primary/90';
+    }
+  };
 
   return (
-    <div className="space-y-4">
-      <h4 className="text-lg font-semibold text-textPrimary">
-        Download Your Image
-      </h4>
-      
+    <div className="space-y-3">
       <button
         onClick={handleDownload}
-        disabled={disabled || isDownloading}
+        disabled={downloadState === 'downloading'}
         className={`
-          w-full p-4 rounded-md font-medium transition-all duration-200 ease-in-out
-          flex items-center justify-center space-x-3
-          ${downloadComplete
-            ? 'bg-accent text-white'
-            : isDownloading
-              ? 'bg-textSecondary/20 text-textSecondary cursor-not-allowed'
-              : hasFilters
-                ? 'bg-primary text-white hover:bg-primary/90 hover:scale-[1.02]'
-                : 'bg-textSecondary text-white hover:bg-textSecondary/90 hover:scale-[1.02]'
-          }
-          ${disabled && !downloadComplete ? 'opacity-50 cursor-not-allowed' : ''}
-          focus:outline-none focus:ring-2 focus:ring-primary/20
+          w-full flex items-center justify-center gap-2 px-4 py-3 rounded-md border font-medium
+          transition-all duration-base ease-smooth
+          ${getButtonStyles()}
+          ${downloadState === 'downloading' ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}
         `}
       >
-        {isDownloading ? (
-          <>
-            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            <span>{buttonText}</span>
-          </>
-        ) : downloadComplete ? (
-          <>
-            <Check className="w-5 h-5" />
-            <span>{buttonText}</span>
-          </>
-        ) : (
-          <>
-            <Download className="w-5 h-5" />
-            <span>{buttonText}</span>
-          </>
-        )}
+        {getButtonContent()}
       </button>
       
       <div className="text-sm text-textSecondary space-y-1">
-        <p>• Downloads as PNG format for best quality</p>
-        <p>• Original resolution preserved</p>
-        {hasFilters && (
-          <p>• Current filters: {appliedFilters.map(id => filters.find(f => f.id === id)?.name).join(', ')}</p>
-        )}
+        <p>• High-quality PNG format</p>
+        <p>• Original image dimensions preserved</p>
+        <p>• All applied filters included</p>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default DownloadButton
+export default DownloadButton;
